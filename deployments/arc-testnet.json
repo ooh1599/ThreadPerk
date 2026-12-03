@@ -1,0 +1,7 @@
+{
+  "network": "testnet",
+  "chainId": 5042002,
+  "factory": "0x359ca8cb7a623f027ceb5b347a939cb408384273",
+  "deployBlock": 75408850,
+  "deployTx": "0x51b1c70640a30154f917cd50f5c9a26e50cfdab3343f56bba6a41c8bdf3f49af"
+}

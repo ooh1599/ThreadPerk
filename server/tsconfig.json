@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "bun",
+      "node"
+    ],
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.server.tsbuildinfo"
+  },
+  "include": [
+    "./**/*.ts",
+    "../src/lib/threadperk/**/*.ts",
+    "../src/onchain-*.ts",
+    "../deployments/*.json"
+  ]
+}
