@@ -1,10 +1,45 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Coffee, Globe, Search, ShieldCheck, X } from 'lucide-react'
+import { clsx } from 'clsx'
 import { api } from '@/lib/api'
 import { ButtonLink, ErrorNotice, Button } from '@/components/ui'
 import { QuestionRow } from '@/components/QuestionRow'
+import { HeroMugArt } from '@/components/Logo'
 import { FACTORY, NETWORK } from '@/lib/threadperk/active'
+
+const STATUS_TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'open', label: 'Open' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'refund_available', label: 'Refund available' },
+  { value: 'refunded', label: 'Refunded' },
+] as const
+
+function LoadingSkeletons() {
+  return (
+    <div role="status" aria-label="Loading questions" className="space-y-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="tp-card animate-pulse p-5">
+          <div className="flex flex-col justify-between gap-4 md:flex-row">
+            <div className="flex-1 space-y-3">
+              <div className="h-5 w-3/4 rounded-lg bg-line/80" />
+              <div className="flex gap-2">
+                <div className="h-6 w-20 rounded-full bg-line/60" />
+                <div className="h-6 w-24 rounded-full bg-line/60" />
+              </div>
+            </div>
+            <div className="flex gap-2 md:flex-col md:items-end">
+              <div className="h-7 w-32 rounded-full bg-funded-bg" />
+              <div className="h-7 w-20 rounded-full bg-line/60" />
+            </div>
+          </div>
+        </div>
+      ))}
+      <span className="tp-sr-only">Loading questions…</span>
+    </div>
+  )
+}
 
 export default function Feed() {
   const [search, setSearch] = useState('')
@@ -26,51 +61,137 @@ export default function Feed() {
   const filtered = debounced !== '' || status !== 'all'
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-thread">
-          <h1 className="text-3xl font-bold sm:text-4xl">A coffee for the answer that works.</h1>
-          <p className="mt-2 text-cocoa">Post a problem, fund the reward in USDC, and pay the answer that solved it. Solved threads stay public and searchable.</p>
+    <div className="space-y-7">
+      {/* Espresso Hero Banner inspired by the ThreadPerk brand visual */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#26140D] via-[#381E14] to-[#4A2719] px-6 py-7 text-[#FFF8EF] shadow-hero sm:px-9 sm:py-9">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-caramel/20 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-terracotta/25 blur-3xl"
+        />
+
+        <div className="relative grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_240px]">
+          <div className="space-y-4">
+            <span className="inline-flex items-center gap-2 rounded-full border border-caramel/30 bg-white/10 px-3.5 py-1 text-xs font-bold tracking-wide text-caramel backdrop-blur-sm sm:text-sm">
+              <Coffee aria-hidden className="h-3.5 w-3.5" />
+              Onchain Q&amp;A · USDC Escrow
+            </span>
+
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#FFF8EF] sm:text-4xl lg:text-[2.65rem] lg:leading-[1.12]">
+              A coffee for the answer that works.
+            </h1>
+
+            <p className="max-w-xl text-sm leading-relaxed text-[#EEDCCB] sm:text-base">
+              Post a tough problem, fund a USDC reward up front, and award 100% to the answer that solves it. Every solved thread stays public and searchable.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <ButtonLink to="/ask" variant="primary" className="w-full px-5 py-3 text-base sm:w-auto">
+                Ask a question
+                <ArrowRight aria-hidden className="h-4 w-4" />
+              </ButtonLink>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-[#E5CCB4] sm:text-sm">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck aria-hidden className="h-4 w-4 text-caramel" />
+                  Escrow protected
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 aria-hidden className="h-4 w-4 text-caramel" />
+                  100% to winner
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe aria-hidden className="h-4 w-4 text-caramel" />
+                  Public archive
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden justify-center md:flex">
+            <HeroMugArt className="h-auto w-full max-w-[235px] drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)]" />
+          </div>
         </div>
-        <ButtonLink to="/ask" variant="primary" className="w-full sm:w-auto">
-          Ask a question
-        </ButtonLink>
       </section>
 
       {!FACTORY ? (
         <ErrorNotice title={`Not live on ${NETWORK.label} yet`} message="The ThreadPerk factory has not been deployed on this network, so new questions cannot be funded. You can still read the board." />
       ) : null}
 
-      <form role="search" aria-label="Search and sort questions" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]" onSubmit={(e) => e.preventDefault()}>
-        <div>
-          <label htmlFor="search" className="mb-1 block text-sm font-bold">
-            Search questions
-          </label>
-          <div className="relative">
-            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-cocoa" />
-            <input id="search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles, tags and answers" className="tp-field pl-10" />
+      {/* Search, sort & quick status filters */}
+      <form
+        role="search"
+        aria-label="Search and sort questions"
+        className="tp-card space-y-4 p-4 sm:p-5"
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <label htmlFor="search" className="mb-1.5 block text-sm font-bold text-espresso">
+              Search questions
+            </label>
+            <div className="relative">
+              <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cocoa" />
+              <input
+                id="search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search titles, tags and answers…"
+                className="tp-field pl-10 pr-10"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-cocoa transition-colors hover:bg-line/60 hover:text-espresso"
+                >
+                  <X aria-hidden className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="sort" className="mb-1.5 block text-sm font-bold text-espresso">
+              Sort by
+            </label>
+            <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="tp-field sm:w-48">
+              <option value="newest">Newest first</option>
+              <option value="reward">Highest reward</option>
+            </select>
           </div>
         </div>
-        <div>
-          <label htmlFor="sort" className="mb-1 block text-sm font-bold">
-            Sort by
-          </label>
-          <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} className="tp-field sm:w-44">
-            <option value="newest">Newest</option>
-            <option value="reward">Highest reward</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="status" className="mb-1 block text-sm font-bold">
-            Status
-          </label>
-          <select id="status" value={status} onChange={(e) => setStatus(e.target.value)} className="tp-field sm:w-44">
-            <option value="all">All</option>
-            <option value="open">Open</option>
-            <option value="paid">Paid</option>
-            <option value="refund_available">Refund available</option>
-            <option value="refunded">Refunded</option>
-          </select>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3.5">
+          <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+            {STATUS_TABS.map((tab) => {
+              const active = status === tab.value
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setStatus(tab.value)}
+                  className={clsx(
+                    'min-h-9 rounded-full px-3.5 text-sm font-bold transition-all duration-150',
+                    active
+                      ? 'bg-espresso text-paper shadow-sm'
+                      : 'border border-line bg-paper text-cocoa hover:border-outline hover:text-espresso',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+          {query.isSuccess ? (
+            <p className="tp-num text-sm font-medium text-cocoa">
+              {questions.length} {questions.length === 1 ? 'thread' : 'threads'}
+            </p>
+          ) : null}
         </div>
       </form>
 
@@ -79,18 +200,19 @@ export default function Feed() {
       </div>
 
       {query.isLoading ? (
-        <p role="status" className="py-8 text-center text-cocoa">
-          Loading questions…
-        </p>
+        <LoadingSkeletons />
       ) : query.isError ? (
         <ErrorNotice message="We could not load the board. Check your connection and try again." actionLabel="Try again" onAction={() => void query.refetch()} />
       ) : questions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-outline bg-porcelain p-8 text-center">
-          <h2 className="text-xl font-bold">{filtered ? 'No questions match your search' : 'No questions yet'}</h2>
-          <p className="mx-auto mt-1 max-w-thread text-cocoa">
-            {filtered ? 'Try different words, or clear the filters to see every thread.' : 'Be the first to post a problem and fund a reward.'}
+        <div className="tp-card border-dashed border-outline/70 p-10 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-funded-bg text-funded-text">
+            <Coffee aria-hidden className="h-6 w-6" />
+          </div>
+          <h2 className="text-xl font-bold text-espresso">{filtered ? 'No questions match your filters' : 'No questions yet'}</h2>
+          <p className="mx-auto mt-1.5 max-w-thread text-cocoa">
+            {filtered ? 'Try different keywords, or clear the filters to browse every thread.' : 'Be the first to brew a conversation — post a problem and fund a reward.'}
           </p>
-          <div className="mt-4 flex justify-center">
+          <div className="mt-5 flex justify-center">
             {filtered ? (
               <Button
                 variant="secondary"
@@ -109,7 +231,7 @@ export default function Feed() {
           </div>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-3.5">
           {questions.map((q) => (
             <QuestionRow key={q.id} q={q} />
           ))}

@@ -24,39 +24,45 @@ const LABELS: Record<string, string> = { fund: 'funding', award: 'payment', refu
 function RewardPanel({ q }: { q: QuestionDto }) {
   const closed = q.status === 'paid' || q.status === 'refunded'
   return (
-    <section aria-label="Reward" className="space-y-3 rounded-2xl border border-line bg-porcelain p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {q.status === 'paid' ? <PaidBadge amount={q.rewardUsdc} label="Paid" /> : q.status === 'refunded' ? <RefundedBadge amount={q.rewardUsdc} /> : <FundedBadge amount={q.rewardUsdc} />}
-        {q.status !== 'paid' && q.status !== 'refunded' ? <StatusBadge status={q.status} /> : null}
-        {q.status === 'paid' ? <span className="text-sm text-cocoa">Payment confirmed</span> : null}
-        {q.status === 'refunded' ? <span className="text-sm text-cocoa">Refund confirmed</span> : null}
-      </div>
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-cocoa">{closed ? 'Closed' : 'Answers close'}</dt>
-          <dd className="tp-num font-bold">{formatDeadline(q.deadline)}</dd>
+    <section aria-label="Reward" className="tp-card relative overflow-hidden p-4 sm:p-5">
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-terracotta via-caramel to-terracotta/40"
+      />
+      <div className="space-y-3 pt-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {q.status === 'paid' ? <PaidBadge amount={q.rewardUsdc} label="Paid" /> : q.status === 'refunded' ? <RefundedBadge amount={q.rewardUsdc} /> : <FundedBadge amount={q.rewardUsdc} />}
+          {q.status !== 'paid' && q.status !== 'refunded' ? <StatusBadge status={q.status} /> : null}
+          {q.status === 'paid' ? <span className="text-sm font-medium text-cocoa">Payment confirmed onchain</span> : null}
+          {q.status === 'refunded' ? <span className="text-sm font-medium text-cocoa">Refund confirmed onchain</span> : null}
         </div>
-        {q.escrow ? (
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-cocoa">Escrow</dt>
-            <dd>
-              <ExternalLink href={addressUrl(NETWORK, q.escrow)} className="break-all font-mono text-sm">
-                {q.escrow}
-              </ExternalLink>
-            </dd>
+            <dt className="text-cocoa">{closed ? 'Closed' : 'Answers close'}</dt>
+            <dd className="tp-num font-bold text-espresso">{formatDeadline(q.deadline)}</dd>
           </div>
+          {q.escrow ? (
+            <div>
+              <dt className="text-cocoa">Escrow contract</dt>
+              <dd>
+                <ExternalLink href={addressUrl(NETWORK, q.escrow)} className="break-all font-mono text-sm">
+                  {q.escrow}
+                </ExternalLink>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+        {q.status === 'paid' && q.settleTx ? (
+          <p className="text-sm">
+            <ExternalLink href={txUrl(NETWORK, q.settleTx)}>View payment receipt</ExternalLink>
+          </p>
         ) : null}
-      </dl>
-      {q.status === 'paid' && q.settleTx ? (
-        <p>
-          <ExternalLink href={txUrl(NETWORK, q.settleTx)}>View receipt</ExternalLink>
-        </p>
-      ) : null}
-      {q.status === 'refunded' && q.settleTx ? (
-        <p>
-          <ExternalLink href={txUrl(NETWORK, q.settleTx)}>View refund receipt</ExternalLink>
-        </p>
-      ) : null}
+        {q.status === 'refunded' && q.settleTx ? (
+          <p className="text-sm">
+            <ExternalLink href={txUrl(NETWORK, q.settleTx)}>View refund receipt</ExternalLink>
+          </p>
+        ) : null}
+      </div>
     </section>
   )
 }
@@ -140,7 +146,7 @@ export default function Thread({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link to="/" className="inline-flex min-h-tap items-center gap-1.5 font-bold text-terracotta-hover underline-offset-4 hover:underline">
+      <Link to="/" className="inline-flex min-h-tap items-center gap-1.5 text-sm font-bold text-terracotta-hover underline-offset-4 transition-colors hover:text-espresso hover:underline">
         <ArrowLeft aria-hidden className="h-4 w-4" /> All questions
       </Link>
 
@@ -154,7 +160,7 @@ export default function Thread({ id }: { id: string }) {
             ))}
           </ul>
         ) : null}
-        <h1 className="break-words text-3xl font-bold leading-tight sm:text-4xl">{question.title}</h1>
+        <h1 className="break-words text-3xl font-extrabold leading-tight text-espresso sm:text-4xl">{question.title}</h1>
         <AuthorLabel address={question.asker} asker={question.asker} viewer={signedInAddress} prefix="Asked by" />
       </header>
 
@@ -178,7 +184,7 @@ export default function Thread({ id }: { id: string }) {
       ))}
 
       {isAsker && question.status === 'refund_available' ? (
-        <section aria-label="Refund" className="space-y-3 rounded-2xl border border-line bg-porcelain p-4 sm:p-5">
+        <section aria-label="Refund" className="tp-card space-y-3 p-4 sm:p-5">
           <h2 className="text-xl font-bold">Refund available</h2>
           <p className="max-w-thread text-cocoa">The deadline has passed and no answer was paid. Only you can take the reward back.</p>
           <Button variant="primary" onClick={() => setRefunding(true)}>
@@ -188,16 +194,16 @@ export default function Thread({ id }: { id: string }) {
       ) : null}
       {!isAsker && question.status === 'refund_available' ? <InfoNotice tone="neutral">Answers are closed. The asker can now take the reward back.</InfoNotice> : null}
 
-      <section aria-label="Question details" className="space-y-4 rounded-2xl border border-line bg-porcelain p-4 sm:p-5">
+      <section aria-label="Question details" className="tp-card space-y-4 p-5 sm:p-6">
         <Markdown source={question.body} />
         {clarifications.length > 0 ? (
-          <div className="space-y-3 border-t border-line pt-3">
+          <div className="space-y-3 border-t border-line pt-4">
             <h2 className="text-lg font-bold">Clarifications from the asker</h2>
-            <ul className="space-y-3 border-l-2 border-line pl-3 sm:pl-4">
+            <ul className="space-y-3 border-l-2 border-caramel/60 pl-3.5 sm:pl-4">
               {clarifications.map((c) => (
                 <li key={c.id}>
                   <Markdown source={c.body} />
-                  <p className="text-xs text-cocoa">{formatDeadline(c.createdAt)}</p>
+                  <p className="mt-1 text-xs text-cocoa">{formatDeadline(c.createdAt)}</p>
                 </li>
               ))}
             </ul>
@@ -209,11 +215,11 @@ export default function Thread({ id }: { id: string }) {
       {accepted ? <AnswerCard question={question} answer={accepted} comments={repliesByParent.get(accepted.id) ?? []} viewer={signedInAddress} pinned canAccept={false} acceptLabel={acceptLabel} onAccept={setAccepting} /> : null}
 
       <section aria-labelledby="answers-title" className="space-y-4">
-        <h2 id="answers-title" className="text-2xl font-bold">
+        <h2 id="answers-title" className="text-2xl font-bold text-espresso">
           {answers.length} {answers.length === 1 ? 'answer' : 'answers'}
         </h2>
         {others.length === 0 && !accepted ? (
-          <div className="rounded-xl border border-dashed border-outline bg-porcelain p-6 text-center text-cocoa">
+          <div className="tp-card border-dashed border-outline/70 p-8 text-center text-cocoa">
             {open ? 'No answers yet. Be the first to help and earn the reward.' : 'This question closed without answers.'}
           </div>
         ) : null}

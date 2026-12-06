@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Coffee } from 'lucide-react'
+import { clsx } from 'clsx'
 import { announce } from '@/lib/announce'
 import { api, ApiError, type PreparedFund } from '@/lib/api'
-import { navigate } from '@/lib/router'
+import { Link, navigate } from '@/lib/router'
 import { FACTORY, NETWORK } from '@/lib/threadperk/active'
 import { formatDeadline } from '@/lib/threadperk/format'
 import { LIMITS, normalizeTags } from '@/lib/threadperk/rules'
@@ -22,6 +24,7 @@ interface FormState {
 
 const STORAGE_KEY = `threadperk-form-${NETWORK.key}`
 const EMPTY: FormState = { title: '', body: '', tags: '', reward: '', days: String(LIMITS.defaultDeadlineDays), draftId: null }
+const REWARD_PRESETS = ['1.00', '2.00', '5.00', '10.00'] as const
 
 function loadForm(): FormState {
   try {
@@ -115,9 +118,17 @@ export default function Ask() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Ask a question</h1>
-        <p className="mt-1 text-cocoa">Describe the problem, set a USDC reward, and fund it up front. You pay the answer that worked.</p>
+      <Link to="/" className="inline-flex min-h-tap items-center gap-1.5 text-sm font-bold text-terracotta-hover underline-offset-4 transition-colors hover:text-espresso hover:underline">
+        <ArrowLeft aria-hidden className="h-4 w-4" /> All questions
+      </Link>
+
+      <div className="space-y-1.5">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-funded-bg px-3 py-1 text-xs font-bold text-funded-text">
+          <Coffee aria-hidden className="h-3.5 w-3.5" />
+          New Thread
+        </span>
+        <h1 className="text-3xl font-extrabold text-espresso sm:text-4xl">Ask a question</h1>
+        <p className="text-cocoa">Describe the problem, set a USDC reward, and fund it up front. You pay the answer that worked.</p>
       </div>
 
       <form
@@ -127,7 +138,7 @@ export default function Ask() {
           e.preventDefault()
           void submit()
         }}
-        className="space-y-5 rounded-2xl border border-line bg-porcelain p-4 sm:p-6"
+        className="tp-card space-y-5 p-5 sm:p-7"
       >
         <Field id="ask-title" label="Title" hint="One clear sentence. Include the tool or error message." error={errors.title}>
           <input
@@ -177,6 +188,26 @@ export default function Ask() {
               onChange={(e) => set('reward', e.target.value)}
               placeholder="2.00"
             />
+            <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Quick reward amounts">
+              {REWARD_PRESETS.map((preset) => {
+                const selected = form.reward.trim() === preset
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => set('reward', preset)}
+                    className={clsx(
+                      'tp-num rounded-full px-2.5 py-1 text-xs font-bold transition-colors',
+                      selected
+                        ? 'bg-terracotta text-white'
+                        : 'border border-line bg-paper text-cocoa hover:border-terracotta/50 hover:text-espresso',
+                    )}
+                  >
+                    ${preset}
+                  </button>
+                )
+              })}
+            </div>
           </Field>
           <Field id="ask-days" label="Answer deadline" hint={`Answers close about ${cutoff}. The exact time is fixed when you review.`}>
             <select id="ask-days" className="tp-field" value={form.days} aria-describedby="ask-days-hint" onChange={(e) => set('days', e.target.value)}>
@@ -198,7 +229,7 @@ export default function Ask() {
 
         {failure ? <ErrorNotice message={failure} actionLabel="Try again" onAction={() => void submit()} /> : null}
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t border-line/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-cocoa">{signedInAddress ? 'Your draft is saved on this device and on ThreadPerk.' : 'You will connect and sign in when you fund.'}</p>
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <ButtonLink to="/">Cancel</ButtonLink>
