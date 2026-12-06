@@ -31,9 +31,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new ApiError('Could not reach ThreadPerk. Check your connection and try again.', 0)
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string }
+  const contentType = res.headers.get('content-type') ?? ''
+  const isJson = contentType.includes('application/json')
+  let data: { error?: string } | null = null
+  if (isJson) {
+    data = (await res.json().catch(() => null)) as { error?: string } | null
+  }
   if (res.status === 401 && authToken) window.dispatchEvent(new Event('tp:unauthorized'))
-  if (!res.ok) throw new ApiError(data.error ?? 'Something went wrong. Please try again.', res.status)
+  if (!res.ok) throw new ApiError(data?.error ?? 'Something went wrong. Please try again.', res.status)
+  if (!isJson || data === null) {
+    throw new ApiError('The ThreadPerk API is not reachable from this deployment. Check the API server configuration.', 503)
+  }
   return data as T
 }
 

@@ -47,7 +47,15 @@ export async function verifySignIn(
   if (!address || !nonce || !domain || !uri || !issuedAt || !expirationTime || parsed.version !== '1' || !parsed.chainId) {
     throw new HttpError(400, 'The sign-in message is incomplete.')
   }
-  if (new URL(uri).origin !== origin || domain !== new URL(origin).host) {
+  let parsedUri: URL
+  let parsedOrigin: URL
+  try {
+    parsedUri = new URL(uri)
+    parsedOrigin = new URL(origin)
+  } catch {
+    throw new HttpError(400, 'The sign-in message contains an invalid URI.')
+  }
+  if (parsedUri.origin !== origin || domain !== parsedOrigin.host) {
     throw new HttpError(401, 'The sign-in message was made for a different site.')
   }
   if (parsed.chainId !== chainId) throw new HttpError(401, 'The sign-in message names the wrong network.')
@@ -78,6 +86,7 @@ export async function verifySignIn(
   const expiresAt = new Date(now + SESSION_TTL_MS)
   const lower = address.toLowerCase()
   await sql`INSERT INTO sessions (token_hash, address, chain_id, expires_at) VALUES (${sha(token)}, ${lower}, ${chainId}, ${expiresAt})`
+  await sql`DELETE FROM sessions WHERE expires_at < now()`
   return { token, address: getAddress(address), chainId, expiresAt: expiresAt.toISOString() }
 }
 
@@ -102,9 +111,20 @@ export async function endSession(req: Request): Promise<void> {
 }
 
 const hits = new Map<string, number[]>()
-/** Small in-memory sliding-window limiter for write routes. */
+const MAX_RATE_KEYS = 5000
+
+/** Bounded in-memory sliding-window limiter for write and auth routes. */
 export function rateLimit(key: string, max: number, windowMs = 60_000): void {
   const now = Date.now()
+  if (hits.size >= MAX_RATE_KEYS && !hits.has(key)) {
+    for (const [k, times] of hits) {
+      if (times.every((t) => now - t >= windowMs)) hits.delete(k)
+    }
+    if (hits.size >= MAX_RATE_KEYS) {
+      const oldest = hits.keys().next().value
+      if (oldest) hits.delete(oldest)
+    }
+  }
   const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
   if (recent.length >= max) throw new HttpError(429, 'Too many requests. Wait a moment and try again.')
   recent.push(now)

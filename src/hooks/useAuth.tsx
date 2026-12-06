@@ -55,7 +55,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A new account or network always requires a fresh sign-in, even if the person switches back.
   const settled = status !== 'connecting' && status !== 'reconnecting'
   const mismatch = !!session && settled && (status === 'disconnected' || address?.toLowerCase() !== session.address.toLowerCase() || chainId !== session.chainId)
-  if (mismatch) setSession(null)
+
+  useEffect(() => {
+    if (!mismatch) return
+    void api.logout().catch(() => undefined)
+    setAuthToken(null)
+    sessionStorage.removeItem(STORAGE_KEY)
+    setSession(null)
+  }, [mismatch])
 
   // Keep the stored token and the API client in step with the session.
   useEffect(() => {

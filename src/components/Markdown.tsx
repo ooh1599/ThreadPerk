@@ -28,12 +28,25 @@ function inline(text: string, keyBase: string): ReactNode[] {
     } else if (token.startsWith('*')) {
       out.push(<em key={key}>{token.slice(1, -1)}</em>)
     } else {
-      const [, label, href] = /^\[([^\]]+)\]\((.+)\)$/.exec(token) ?? []
-      out.push(
-        <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="font-bold text-terracotta-hover underline underline-offset-4">
-          {label}
-        </a>,
-      )
+      const [, label, rawHref] = /^\[([^\]]+)\]\((.+)\)$/.exec(token) ?? []
+      let safeHref: string | null = null
+      if (rawHref) {
+        try {
+          const parsedUrl = new URL(rawHref)
+          if (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:') safeHref = parsedUrl.href
+        } catch {
+          safeHref = null
+        }
+      }
+      if (safeHref && label) {
+        out.push(
+          <a key={key} href={safeHref} target="_blank" rel="noopener noreferrer nofollow" className="font-bold text-terracotta-hover underline underline-offset-4">
+            {label}
+          </a>,
+        )
+      } else {
+        out.push(token)
+      }
     }
     last = start + token.length
   }

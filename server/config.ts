@@ -37,10 +37,11 @@ const EXTRA_ORIGINS = (process.env.THREADPERK_ALLOWED_ORIGINS ?? '')
   .filter(Boolean)
 
 const STUDIO_HOST = /^https:\/\/([a-z0-9-]+\.)*(preview\.studio\.arc\.io|studio\.arc\.io)$/
+const PROD_HOST = /^https:\/\/threadperk\.vercel\.app$/
 const LOCAL_HOST = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 
 /** Browser origins allowed to complete a sign-in. Anything else is rejected. */
 export function isAllowedOrigin(origin: string | null): origin is string {
   if (!origin) return false
-  return EXTRA_ORIGINS.includes(origin) || STUDIO_HOST.test(origin) || LOCAL_HOST.test(origin)
+  return EXTRA_ORIGINS.includes(origin) || PROD_HOST.test(origin) || STUDIO_HOST.test(origin) || LOCAL_HOST.test(origin)
 }
