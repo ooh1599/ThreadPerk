@@ -646,7 +646,11 @@ async function reconcileQuestion(db: Pool, pk: string): Promise<void> {
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'https://threadperk.vercel.app')
-  const path = url.pathname.replace(/^\/api(?=\/|$)/, '') || '/'
+  const rewritten = url.searchParams.get('__path')
+  const path =
+    rewritten !== null
+      ? `/${rewritten.replace(/^\/+/, '')}`
+      : url.pathname.replace(/^\/api(?=\/|$)/, '') || '/'
   const method = req.method ?? 'GET'
   const ip = clientIp(req)
 
