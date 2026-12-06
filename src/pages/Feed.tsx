@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, CheckCircle2, Coffee, Globe, Search, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Coffee, Coins, Globe, PenLine, Search, ShieldCheck, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { api } from '@/lib/api'
 import { ButtonLink, ErrorNotice, Button } from '@/components/ui'
@@ -14,6 +14,27 @@ const STATUS_TABS = [
   { value: 'paid', label: 'Paid' },
   { value: 'refund_available', label: 'Refund available' },
   { value: 'refunded', label: 'Refunded' },
+] as const
+
+const HOW_IT_WORKS = [
+  {
+    step: '01',
+    icon: Coins,
+    title: 'Post & fund in USDC',
+    desc: 'Lock a coffee-sized reward in a dedicated per-question escrow.',
+  },
+  {
+    step: '02',
+    icon: PenLine,
+    title: 'Get signed answers',
+    desc: 'Helpers submit EIP-712 signed solutions with zero gas required.',
+  },
+  {
+    step: '03',
+    icon: CheckCircle2,
+    title: 'Pay the answer that works',
+    desc: 'Award 100% to the winning answer, or refund after the deadline.',
+  },
 ] as const
 
 function LoadingSkeletons() {
@@ -62,7 +83,7 @@ export default function Feed() {
 
   return (
     <div className="space-y-7">
-      {/* Espresso Hero Banner inspired by the ThreadPerk brand visual */}
+      {/* Espresso Hero Banner */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#26140D] via-[#381E14] to-[#4A2719] px-6 py-7 text-[#FFF8EF] shadow-hero sm:px-9 sm:py-9">
         <div
           aria-hidden
@@ -114,6 +135,25 @@ export default function Feed() {
             <HeroMugArt className="h-auto w-full max-w-[235px] drop-shadow-[0_18px_28px_rgba(0,0,0,0.45)]" />
           </div>
         </div>
+      </section>
+
+      {/* 3-step How It Works strip */}
+      <section aria-label="How ThreadPerk works" className="grid gap-3.5 sm:grid-cols-3">
+        {HOW_IT_WORKS.map(({ step, icon: Icon, title, desc }) => (
+          <div
+            key={step}
+            className="tp-card flex items-start gap-3.5 p-4 transition-colors duration-150 hover:border-terracotta/30"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-funded-bg text-funded-text">
+              <Icon aria-hidden className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-bold tracking-wider text-terracotta">STEP {step}</p>
+              <h2 className="text-sm font-bold text-espresso sm:text-base">{title}</h2>
+              <p className="text-xs leading-relaxed text-cocoa sm:text-sm">{desc}</p>
+            </div>
+          </div>
+        ))}
       </section>
 
       {!FACTORY ? (
