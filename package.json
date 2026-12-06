@@ -35,6 +35,7 @@
     "connectkit": "^1.9.2",
     "framer-motion": "^11.15.0",
     "lucide-react": "^0.468.0",
+    "pg": "^8.13.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sonner": "^1.7.1",
@@ -48,6 +49,7 @@
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.11.10",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
