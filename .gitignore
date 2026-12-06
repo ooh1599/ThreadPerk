@@ -10,3 +10,5 @@ contracts/cache
 traces.jsonl
 console.jsonl
 *.log
+.vercel
+.env*
