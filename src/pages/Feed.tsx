@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, CheckCircle2, Coffee, Coins, Globe, PenLine, Search, ShieldCheck, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { api } from '@/lib/api'
-import { ButtonLink, ErrorNotice, Button } from '@/components/ui'
+import { ButtonLink, ErrorNotice, InfoNotice, Button } from '@/components/ui'
 import { QuestionRow } from '@/components/QuestionRow'
 import { HeroMugArt } from '@/components/Logo'
 import { FACTORY, NETWORK } from '@/lib/threadperk/active'
@@ -157,7 +157,12 @@ export default function Feed() {
       </section>
 
       {!FACTORY ? (
-        <ErrorNotice title={`Not live on ${NETWORK.label} yet`} message="The ThreadPerk factory has not been deployed on this network, so new questions cannot be funded. You can still read the board." />
+        <InfoNotice tone="neutral">
+          <p className="font-bold text-espresso">{NETWORK.label} escrow deployment pending</p>
+          <p className="mt-0.5 text-cocoa">
+            New reward funding will unlock as soon as the {NETWORK.label} factory contract is deployed. You can browse the board in the meantime.
+          </p>
+        </InfoNotice>
       ) : null}
 
       {/* Search, sort & quick status filters */}

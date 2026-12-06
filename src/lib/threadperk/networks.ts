@@ -43,7 +43,7 @@ export const NETWORKS: Record<NetworkKey, NetworkConfig> = {
 }
 
 export function resolveNetworkKey(raw: string | undefined): NetworkKey {
-  return raw === 'mainnet' ? 'mainnet' : 'testnet'
+  return raw === 'testnet' ? 'testnet' : 'mainnet'
 }
 
 export function txUrl(network: NetworkConfig, hash: string): string {

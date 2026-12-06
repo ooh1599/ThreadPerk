@@ -5,6 +5,6 @@ export const NETWORK: NetworkConfig = NETWORKS[resolveNetworkKey(import.meta.env
 export const CHAIN_ID: number = NETWORK.chain.id
 export const FACTORY: `0x${string}` | null = NETWORK.deployment.factory
 
-/** wagmi's typed chain-id union needs the literal ids. */
-export type AppChainId = 5042 | 5042002
+/** wagmi's typed chain-id union needs the literal id. */
+export type AppChainId = 5042
 export const APP_CHAIN_ID = CHAIN_ID as AppChainId

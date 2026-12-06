@@ -17,7 +17,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const url = new URL(req.url ?? '/', 'https://threadperk.vercel.app')
   const path = url.pathname.replace(/^\/api(?=\/|$)/, '') || '/'
   const method = req.method ?? 'GET'
-  const network = process.env.VITE_THREADPERK_NETWORK === 'mainnet' ? 'mainnet' : 'testnet'
+  const network = process.env.VITE_THREADPERK_NETWORK === 'testnet' ? 'testnet' : 'mainnet'
 
   // Optional proxy to an external ThreadPerk Bun/Postgres backend if configured.
   const upstream = process.env.THREADPERK_API_UPSTREAM?.replace(/\/+$/, '')
