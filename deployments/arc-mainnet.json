@@ -1,7 +1,7 @@
 {
   "network": "mainnet",
   "chainId": 5042,
-  "factory": null,
-  "deployBlock": null,
-  "deployTx": null
+  "factory": "0xfd6111742590f7b251403ac254ae8f56620d6b70",
+  "deployBlock": 34944998,
+  "deployTx": "0x9fc37e1f4b91be8758ecb1e52ec806009b4f797e6dd44a797497d23f5585562b"
 }

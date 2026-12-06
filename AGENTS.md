@@ -18,7 +18,7 @@ Q&A board ("A coffee for the answer that works."). The asker funds a USDC reward
 | Network | Factory | Deploy block |
 | --- | --- | --- |
 | Arc Testnet | `0x359ca8cb7a623f027ceb5b347a939cb408384273` | 75408850 |
-| Arc Mainnet | not deployed | n/a |
+| Arc Mainnet | `0xfd6111742590f7b251403ac254ae8f56620d6b70` | 34944998 |
 
 Addresses are loaded from `deployments/arc-<network>.json`. Never hardcode them in source.
 
