@@ -6,7 +6,7 @@ import { api } from '@/lib/api'
 import { describeTxError } from '@/lib/errors'
 import { CONTRACT_ERROR_MESSAGES } from '@/lib/threadperk/abi'
 import { rememberPendingTx } from '@/lib/pendingTx'
-import { APP_CHAIN_ID, CHAIN_ID } from '@/lib/threadperk/active'
+import { APP_CHAIN_ID, CHAIN_ID, NETWORK } from '@/lib/threadperk/active'
 import { formatFeeUsdc, formatNativeAsUsdc } from '@/lib/threadperk/format'
 import { useFee } from '@/hooks/useFee'
 import { Button, Dialog, ErrorNotice, InfoNotice, ReviewRow, Spinner } from './ui'
@@ -29,20 +29,29 @@ interface Props {
 
 /** Shared review step for settling an escrow: shows who is paid, the amount, and the fee the asker pays. */
 export function SettleDialog({ title, note, questionPk, kind, rows, confirmLabel, estimate, send, onClose, onSubmitted }: Props) {
-  const { address } = useAccount()
+  const { address, chainId } = useAccount()
   const client = usePublicClient({ chainId: APP_CHAIN_ID })
   const { writeContractAsync } = useWriteContract()
   const [phase, setPhase] = useState<'review' | 'wallet'>('review')
   const [notice, setNotice] = useState<{ kind: 'cancelled' | 'failed'; message: string } | null>(null)
 
-  const feeState = useFee(client && address ? () => estimate(client, address) : null, `${kind}-${questionPk}-${address}`)
+  const wrongNetwork = chainId !== CHAIN_ID
+  const feeState = useFee(client && address && !wrongNetwork ? () => estimate(client, address) : null, `${kind}-${questionPk}-${address}-${chainId}`)
   // A known contract error during estimation means the call would revert: do not open the wallet.
   const knownRevert = feeState.error ? Object.keys(CONTRACT_ERROR_MESSAGES).some((name) => feeState.error!.includes(name)) : false
   const blocked = feeState.error && knownRevert ? describeTxError(new Error(feeState.error)) : null
-  const hardBlock = !!blocked
+  const hardBlock = !!blocked || wrongNetwork || !address
 
   const confirm = async () => {
     setNotice(null)
+    if (!address) {
+      setNotice({ kind: 'failed', message: 'Connect your wallet before continuing.' })
+      return
+    }
+    if (chainId !== CHAIN_ID) {
+      setNotice({ kind: 'failed', message: `Switch your wallet to ${NETWORK.label} before continuing.` })
+      return
+    }
     setPhase('wallet')
     try {
       const hash = await send(writeContractAsync)
@@ -71,6 +80,7 @@ export function SettleDialog({ title, note, questionPk, kind, rows, confirmLabel
         <ReviewRow label="Estimated network fee (paid by you)" value={feeState.loading ? 'Estimating…' : feeState.fee !== null ? `${formatFeeUsdc(CHAIN_ID, feeState.fee)} USDC` : 'Unavailable'} strong />
       </dl>
       <div className="mt-4 space-y-3" aria-live="polite">
+        {wrongNetwork ? <ErrorNotice title={`Wrong network`} message={`Switch your wallet to ${NETWORK.label} to complete this transaction.`} /> : null}
         {hardBlock && blocked ? <ErrorNotice title="This cannot go through" message={blocked.message} /> : null}
         {!hardBlock && feeState.error ? <ErrorNotice title="Could not estimate the fee" message="The network could not estimate the fee right now. You can still try to send it." /> : null}
         {notice?.kind === 'cancelled' ? <InfoNotice tone="neutral">{notice.message}</InfoNotice> : null}

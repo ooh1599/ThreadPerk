@@ -231,6 +231,10 @@ export async function recordTx(session: Session, id: string, body: Record<string
   const kind = body.kind
   if (typeof hash !== 'string' || !bytes32.test(hash)) throw new HttpError(400, 'That is not a valid transaction hash.')
   if (kind !== 'fund' && kind !== 'award' && kind !== 'refund') throw new HttpError(400, 'Unknown transaction type.')
+  if (kind === 'fund' && row.status !== 'draft') throw new HttpError(409, 'This question is already funded.')
+  if ((kind === 'award' || kind === 'refund') && row.status !== 'funded') {
+    throw new HttpError(409, 'This question cannot be settled in its current state.')
+  }
   const tx = await publicClient.getTransaction({ hash: hash as `0x${string}` }).catch(() => null)
   if (tx) {
     if (tx.from.toLowerCase() !== session.address.toLowerCase()) throw new HttpError(403, 'That transaction was sent from a different wallet.')

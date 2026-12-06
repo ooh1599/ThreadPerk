@@ -125,6 +125,11 @@ async function runReconcile(pk: string): Promise<void> {
       await failPending(tx.hash, 'The network rejected this transaction. No funds moved. You can try again.')
       continue
     }
+    const expectedTarget = (tx.kind === 'fund' ? factoryAddress : q.escrow)?.toLowerCase()
+    if (receipt.from.toLowerCase() !== q.asker || (expectedTarget && receipt.to?.toLowerCase() !== expectedTarget)) {
+      await failPending(tx.hash, 'This transaction does not match the question contract or asker wallet.')
+      continue
+    }
     await sql`UPDATE pending_txs SET status = 'confirmed' WHERE hash = ${tx.hash}`
     if (tx.kind === 'fund') confirmedFund = { hash: tx.hash, block: receipt.blockNumber }
   }
@@ -202,12 +207,20 @@ async function runReconcile(pk: string): Promise<void> {
   }
 }
 
+let reconcilingAll = false
+
 /** Reconciles every question that can still change state. */
 export async function reconcileAllOpen(): Promise<void> {
-  const rows = (await sql`SELECT id FROM questions WHERE status = 'funded'
-    OR (status = 'draft' AND EXISTS (SELECT 1 FROM pending_txs p WHERE p.question_pk = questions.id AND p.status = 'pending'))
-    LIMIT 200`) as { id: string }[]
-  for (const row of rows) await reconcileQuestion(row.id)
+  if (reconcilingAll) return
+  reconcilingAll = true
+  try {
+    const rows = (await sql`SELECT id FROM questions WHERE status = 'funded'
+      OR (status = 'draft' AND EXISTS (SELECT 1 FROM pending_txs p WHERE p.question_pk = questions.id AND p.status = 'pending'))
+      LIMIT 200`) as { id: string }[]
+    for (const row of rows) await reconcileQuestion(row.id)
+  } finally {
+    reconcilingAll = false
+  }
 }
 
 export function describeContractError(error: unknown): string {

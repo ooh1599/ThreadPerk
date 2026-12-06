@@ -8,6 +8,7 @@ import { arc, arcTestnet } from 'viem/chains'
 import { injected } from 'wagmi/connectors'
 import { registerChain } from './tracing'
 import { getChain } from './onchain-facts'
+import { NETWORK } from './lib/threadperk/active'
 
 const rpc = (id: number, fallback: string) => getChain(id)?.rpcUrls[0] ?? fallback
 
@@ -15,8 +16,10 @@ const rpc = (id: number, fallback: string) => getChain(id)?.rpcUrls[0] ?? fallba
 registerChain(arcTestnet.id, rpc(arcTestnet.id, arcTestnet.rpcUrls.default.http[0]))
 registerChain(arc.id, rpc(arc.id, arc.rpcUrls.default.http[0]))
 
+const chains = NETWORK.key === 'mainnet' ? ([arc, arcTestnet] as const) : ([arcTestnet, arc] as const)
+
 export const config = createConfig({
-  chains: [arcTestnet, arc],
+  chains,
   connectors: [injected()],
   transports: {
     [arcTestnet.id]: http(rpc(arcTestnet.id, arcTestnet.rpcUrls.default.http[0])),

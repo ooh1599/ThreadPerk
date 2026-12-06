@@ -18,7 +18,7 @@ interface Props {
 
 /** Funding review: deposit, estimated network fee and total, then one wallet transaction. */
 export function FundReview({ prepared, onClose }: Props) {
-  const { address } = useAccount()
+  const { address, chainId } = useAccount()
   const client = usePublicClient({ chainId: APP_CHAIN_ID })
   const { writeContractAsync } = useWriteContract()
   const [phase, setPhase] = useState<'review' | 'wallet' | 'submitting'>('review')
@@ -30,19 +30,44 @@ export function FundReview({ prepared, onClose }: Props) {
   const factory = prepared.factory!
   const question = prepared.question
 
+  const wrongNetwork = chainId !== CHAIN_ID
+  const wrongAccount = !address || address.toLowerCase() !== question.asker.toLowerCase()
+
   const feeState = useFee(
-    address && client
+    address && client && !wrongNetwork && !wrongAccount
       ? () => client.estimateContractGas({ address: factory, abi: factoryAbi, functionName: 'createQuestion', args: [questionId, deadline], value: rewardWei, account: address })
       : null,
-    `${questionId}-${deadline}-${address}`,
+    `${questionId}-${deadline}-${address}-${chainId}`,
   )
   const total = feeState.fee !== null ? rewardWei + feeState.fee : null
 
   const confirm = async () => {
     if (!client || !address) return
     setNotice(null)
+    if (chainId !== CHAIN_ID) {
+      setNotice({ kind: 'failed', message: `Switch your wallet to ${NETWORK.label} before funding.` })
+      return
+    }
+    if (address.toLowerCase() !== question.asker.toLowerCase()) {
+      setNotice({ kind: 'failed', message: 'Connected wallet does not match the asker wallet for this draft.' })
+      return
+    }
+    if (Number(deadline) <= Math.floor(Date.now() / 1000)) {
+      setNotice({ kind: 'failed', message: 'This funding quote expired. Go back and click "Fund & publish" again to refresh the deadline.' })
+      return
+    }
     setPhase('wallet')
     try {
+      const balance = await client.getBalance({ address })
+      const needed = total ?? rewardWei
+      if (balance < needed) {
+        setNotice({
+          kind: 'failed',
+          message: `Insufficient USDC balance on ${NETWORK.label}. You need at least ${formatNativeAsUsdc(CHAIN_ID, needed)} USDC (including network fee).`,
+        })
+        setPhase('review')
+        return
+      }
       // A retried publish never makes a second deposit: if the escrow already exists, just recover it.
       const existing = await client.readContract({ address: factory, abi: factoryAbi, functionName: 'escrowOf', args: [address, questionId] })
       if (existing !== '0x0000000000000000000000000000000000000000') {
@@ -91,6 +116,8 @@ export function FundReview({ prepared, onClose }: Props) {
       </dl>
 
       <div className="mt-4 space-y-3" aria-live="polite">
+        {wrongNetwork ? <ErrorNotice title="Wrong network" message={`Switch your wallet to ${NETWORK.label} before funding.`} /> : null}
+        {wrongAccount ? <ErrorNotice title="Wrong wallet" message="Switch back to the wallet that created this draft." /> : null}
         {feeState.error ? (
           <ErrorNotice title="Could not estimate the fee" message="Your wallet may not have enough USDC for the reward plus the network fee, or the network is busy. You can still try to send it." />
         ) : null}
@@ -103,7 +130,7 @@ export function FundReview({ prepared, onClose }: Props) {
         <Button variant="secondary" onClick={onClose} disabled={busy}>
           Back to edit
         </Button>
-        <Button variant="primary" onClick={() => void confirm()} disabled={busy || feeState.loading}>
+        <Button variant="primary" onClick={() => void confirm()} disabled={busy || feeState.loading || wrongNetwork || wrongAccount}>
           {busy ? <Spinner /> : null}
           {phase === 'wallet' ? 'Waiting for wallet' : phase === 'submitting' ? 'Sending' : `Fund ${amount} USDC`}
         </Button>
