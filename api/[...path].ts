@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Pool } from 'pg'
 import {
@@ -9,16 +10,156 @@ import {
   http,
   isHex,
   keccak256,
+  toBytes,
   verifyTypedData as verifyEoaTypedData,
   type Hex,
 } from 'viem'
 import { arc, arcTestnet } from 'viem/chains'
 import { createSiweMessage, parseSiweMessage } from 'viem/siwe'
-import mainnetDeployment from '../deployments/arc-mainnet.json'
-import testnetDeployment from '../deployments/arc-testnet.json'
-import { ESCROW_STATUS, escrowAbi, factoryAbi } from '../src/lib/threadperk/abi'
-import { LIMITS, normalizeTags, type PendingTxDto, type PostDto, type QuestionDto, type QuestionStatus } from '../src/lib/threadperk/rules'
-import { answerTypedData, hashAnswerText } from '../src/lib/threadperk/typed'
+
+interface DeploymentJson {
+  factory: `0x${string}` | null
+  deployBlock: number | null
+}
+
+const loadDeployment = (file: string): DeploymentJson =>
+  JSON.parse(readFileSync(new URL(`../deployments/${file}`, import.meta.url), 'utf8')) as DeploymentJson
+
+const mainnetDeployment = loadDeployment('arc-mainnet.json')
+const testnetDeployment = loadDeployment('arc-testnet.json')
+
+const ESCROW_STATUS = { Funded: 0, Awarded: 1, Refunded: 2 } as const
+
+const factoryAbi = [
+  {
+    type: 'function',
+    name: 'escrowOf',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'asker', type: 'address' },
+      { name: 'questionId', type: 'bytes32' },
+    ],
+    outputs: [{ name: 'escrow', type: 'address' }],
+  },
+  {
+    type: 'event',
+    name: 'QuestionFunded',
+    inputs: [
+      { name: 'asker', type: 'address', indexed: true },
+      { name: 'questionId', type: 'bytes32', indexed: true },
+      { name: 'escrow', type: 'address', indexed: true },
+      { name: 'amount', type: 'uint256', indexed: false },
+      { name: 'deadline', type: 'uint64', indexed: false },
+    ],
+  },
+] as const
+
+const escrowAbi = [
+  { type: 'function', name: 'owner', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
+  { type: 'function', name: 'questionId', stateMutability: 'view', inputs: [], outputs: [{ type: 'bytes32' }] },
+  { type: 'function', name: 'amount', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  { type: 'function', name: 'deadline', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint64' }] },
+  { type: 'function', name: 'status', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint8' }] },
+  {
+    type: 'event',
+    name: 'Awarded',
+    inputs: [
+      { name: 'questionId', type: 'bytes32', indexed: true },
+      { name: 'answerId', type: 'bytes32', indexed: true },
+      { name: 'author', type: 'address', indexed: true },
+      { name: 'textHash', type: 'bytes32', indexed: false },
+      { name: 'amount', type: 'uint256', indexed: false },
+    ],
+  },
+  {
+    type: 'event',
+    name: 'Refunded',
+    inputs: [
+      { name: 'questionId', type: 'bytes32', indexed: true },
+      { name: 'owner', type: 'address', indexed: true },
+      { name: 'amount', type: 'uint256', indexed: false },
+    ],
+  },
+] as const
+
+const LIMITS = {
+  titleMin: 10,
+  titleMax: 140,
+  bodyMin: 20,
+  bodyMax: 10000,
+  answerMax: 20000,
+  commentMax: 2000,
+  tagMax: 5,
+  tagLength: 24,
+  minRewardUsdc: '0.01',
+  maxRewardUsdc: '1000000',
+} as const
+
+type QuestionStatus = 'draft' | 'confirming' | 'open' | 'refund_available' | 'paid' | 'refunded'
+interface PendingTxDto {
+  hash: `0x${string}`
+  kind: 'fund' | 'award' | 'refund'
+  status: 'pending' | 'failed'
+  error: string | null
+}
+interface PostDto {
+  id: string
+  kind: 'answer' | 'comment'
+  parentId: string | null
+  author: `0x${string}`
+  body: string
+  textHash: `0x${string}` | null
+  signature: `0x${string}` | null
+  createdAt: string
+}
+interface QuestionDto {
+  id: string
+  questionId: `0x${string}`
+  asker: `0x${string}`
+  title: string
+  body: string
+  tags: string[]
+  rewardWei: string
+  rewardUsdc: string
+  deadline: string | null
+  status: QuestionStatus
+  escrow: `0x${string}` | null
+  fundTx: string | null
+  settleTx: string | null
+  acceptedAnswerId: string | null
+  paidTo: `0x${string}` | null
+  answerCount: number
+  createdAt: string
+  pending: PendingTxDto[]
+  draftDurationSeconds?: number
+}
+
+function normalizeTags(input: string | string[]): string[] {
+  const parts = Array.isArray(input) ? input : input.split(/[,\n]/)
+  const seen = new Set<string>()
+  for (const part of parts) {
+    const tag = part.trim().replace(/\s+/g, ' ').slice(0, LIMITS.tagLength)
+    if (tag) seen.add(tag)
+  }
+  return [...seen].slice(0, LIMITS.tagMax)
+}
+
+const hashAnswerText = (text: string): `0x${string}` => keccak256(toBytes(text))
+
+function answerTypedData(args: { chainId: number; escrow: `0x${string}`; answerId: `0x${string}`; text: string; author: `0x${string}` }) {
+  return {
+    domain: { name: 'ThreadPerk', version: '1', chainId: args.chainId, verifyingContract: args.escrow },
+    types: {
+      Answer: [
+        { name: 'answerId', type: 'bytes32' },
+        { name: 'textHash', type: 'bytes32' },
+        { name: 'author', type: 'address' },
+      ],
+    } as const,
+    primaryType: 'Answer' as const,
+    message: { answerId: args.answerId, textHash: hashAnswerText(args.text), author: args.author },
+  }
+}
 
 class HttpError extends Error {
   constructor(
